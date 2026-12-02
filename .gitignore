@@ -9,3 +9,8 @@ build/
 .env
 *.log
 data/
+
+# never commit API keys
+cdp_api_key*.json
+*secret*
+*.pem
