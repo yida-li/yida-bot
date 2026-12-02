@@ -64,6 +64,15 @@ pytest                      # run the test suite
 yida-bot --mode moon --symbol BTC-USD --steps 30
 ```
 
+## Dashboard
+
+```bash
+yida-bot dashboard          # live prices and balances from Coinbase (read-only)
+yida-bot dashboard --demo   # fake prices, no API key needed
+```
+
+Opens in your browser: candlestick chart with moving averages, volume, your balances, what every mode would do right now, today's risk budget, the moon phase, trade history, and a kill-switch button.
+
 ## Project layout
 
 ```
@@ -72,6 +81,8 @@ src/yida_bot/
   exchanges/   # venue adapters (paper now; Coinbase, Alpaca, Kalshi next)
   signals/     # data passed to modes; sentiment sources go here
   bot.py       # main loop: gather signals → ask the mode → place the order
+  dashboard/   # Streamlit web dashboard
+  risk.py      # risk guard: hard limits every order must pass
   cli.py       # command-line entry point
 tests/         # pytest suite, run on every push by GitHub Actions
 ```
@@ -81,8 +92,10 @@ tests/         # pytest suite, run on every push by GitHub Actions
 - [x] Pluggable mode system with 6 modes
 - [x] Paper exchange and CLI
 - [x] CI with GitHub Actions
-- [ ] Risk guard: daily loss limit (fees included), position caps, stop-losses, kill switch
-- [ ] Coinbase Advanced Trade adapter (USDC)
+- [x] Read-only Coinbase connection (`yida-bot check`)
+- [x] Risk guard with per-coin rules, `status`, `stop`, `resume`
+- [x] Web dashboard with charts
+- [ ] Live orders on Coinbase, with dry-run mode first
 - [ ] Telegram alerts
 - [ ] Reddit and YouTube sentiment sources
 - [ ] Backtesting harness

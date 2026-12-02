@@ -12,6 +12,14 @@ from .base import Exchange
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
+GRANULARITY_SECONDS = {
+    "FIVE_MINUTE": 300,
+    "FIFTEEN_MINUTE": 900,
+    "ONE_HOUR": 3600,
+    "SIX_HOUR": 21600,
+    "ONE_DAY": 86400,
+}
+
 
 class KeyFileError(RuntimeError):
     pass
@@ -57,6 +65,20 @@ class CoinbaseExchange(Exchange):
 
     def price(self, symbol: str) -> float:
         return float(self.client.get_product(self.product_id(symbol))["price"])
+
+    def candles(self, symbol: str, granularity: str = "ONE_HOUR", count: int = 168) -> list[dict]:
+        """OHLCV candles, oldest first. granularity e.g. FIFTEEN_MINUTE, ONE_HOUR, ONE_DAY."""
+        import time
+
+        seconds = GRANULARITY_SECONDS[granularity]
+        end = int(time.time())
+        start = end - seconds * min(count, 350)
+        resp = self.client.get_candles(self.product_id(symbol), str(start), str(end), granularity).to_dict()
+        rows = [
+            {k: float(c[k]) for k in ("start", "open", "high", "low", "close", "volume")}
+            for c in resp.get("candles", [])
+        ]
+        return sorted(rows, key=lambda r: r["start"])
 
     def balances(self) -> dict[str, float]:
         """Available balance per currency, skipping empty ones."""

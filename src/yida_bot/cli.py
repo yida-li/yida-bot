@@ -91,7 +91,30 @@ def resume(argv):
     print("▶️  Kill switch off. New trades allowed again (within the risk limits).")
 
 
-COMMANDS = {"check": check, "status": status, "stop": stop, "resume": resume}
+def dashboard(argv):
+    """Open the web dashboard in your browser. `--demo` uses fake prices."""
+    import subprocess
+    from pathlib import Path
+
+    app = Path(__file__).parent / "dashboard" / "app.py"
+    cmd = [
+        sys.executable, "-m", "streamlit", "run", str(app),
+        "--theme.base", "dark",
+        "--theme.backgroundColor", "#111111",
+        "--theme.secondaryBackgroundColor", "#191919",
+        "--theme.primaryColor", "#338ced",
+        "--browser.gatherUsageStats", "false",
+        "--client.toolbarMode", "minimal",
+        "--", *argv,
+    ]
+    print("Opening the dashboard in your browser. Press Ctrl+C here to close it.")
+    try:
+        subprocess.run(cmd)
+    except KeyboardInterrupt:
+        pass
+
+
+COMMANDS = {"dashboard": dashboard, "check": check, "status": status, "stop": stop, "resume": resume}
 
 
 def run(argv):
