@@ -1,0 +1,19 @@
+[project]
+name = "yida-bot"
+version = "0.1.0"
+description = "Multi-mode trading bot: sentiment, analysis, and some cosmic vibes."
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=7"]
+
+[project.scripts]
+yida-bot = "yida_bot.cli:main"
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]

@@ -1,0 +1,5 @@
+mode = "swing"
+symbol = "BTC-USD"
+exchange = "paper"
+starting_cash = 10000
+max_position_pct = 0.10   # never put more than 10% of equity in one trade
