@@ -33,8 +33,14 @@ class RiskConfig:
     max_total_usd: float = 200.00
     trade_size_usd: float = 25.00
     stop_loss_pct: float = 0.03
-    allowed_coins: tuple[str, ...] = ("BTC", "ETH", "SOL")
+    allowed_coins: tuple[str, ...] = ("BTC", "ETH", "SOL", "HYPE", "PEPE")
     fee_rate: float = 0.005
+    coins: dict[str, dict[str, float]] = field(
+        default_factory=lambda: {
+            "HYPE": {"trade_size_usd": 10.0, "stop_loss_pct": 0.08},
+            "PEPE": {"trade_size_usd": 10.0, "stop_loss_pct": 0.08},
+        }
+    )
 
     @classmethod
     def load(cls, path: Path = CONFIG_FILE) -> "RiskConfig":
@@ -43,11 +49,18 @@ class RiskConfig:
         raw = tomllib.loads(path.read_text())
         if "allowed_coins" in raw:
             raw["allowed_coins"] = tuple(c.upper() for c in raw["allowed_coins"])
+        raw["coins"] = {k.upper(): dict(v) for k, v in raw.get("coins", {}).items()}
         return cls(**raw)
 
-    def worst_case_loss(self, cost_usd: float) -> float:
+    def trade_size(self, coin: str) -> float:
+        return self.coins.get(coin, {}).get("trade_size_usd", self.trade_size_usd)
+
+    def stop_pct(self, coin: str) -> float:
+        return self.coins.get(coin, {}).get("stop_loss_pct", self.stop_loss_pct)
+
+    def worst_case_loss(self, cost_usd: float, coin: str = "") -> float:
         """Loss if a position costing cost_usd (fees included) is stopped out and sold."""
-        exit_value = cost_usd * (1 - self.stop_loss_pct)
+        exit_value = cost_usd * (1 - self.stop_pct(coin))
         return cost_usd - exit_value * (1 - self.fee_rate)
 
 
@@ -129,7 +142,7 @@ class RiskGuard:
 
     @property
     def open_worst_case_usd(self) -> float:
-        return sum(self.cfg.worst_case_loss(p.cost_usd) for p in self.state.positions.values())
+        return sum(self.cfg.worst_case_loss(p.cost_usd, c) for c, p in self.state.positions.items())
 
     @property
     def today_loss_usd(self) -> float:
@@ -146,10 +159,10 @@ class RiskGuard:
             return Decision(False, f"{c} is not in allowed_coins {list(cfg.allowed_coins)}")
         if c in self.state.positions:
             return Decision(False, f"already holding {c}")
-        amount = cfg.trade_size_usd
+        amount = cfg.trade_size(c)
         if self.invested_usd + amount > cfg.max_total_usd + 1e-9:
             return Decision(False, f"would exceed max_total_usd (${self.invested_usd:.2f} already invested)")
-        worst = self.today_loss_usd + self.open_worst_case_usd + cfg.worst_case_loss(amount)
+        worst = self.today_loss_usd + self.open_worst_case_usd + cfg.worst_case_loss(amount, c)
         if worst > cfg.daily_loss_limit_usd + 1e-9:
             return Decision(
                 False,
@@ -169,7 +182,7 @@ class RiskGuard:
         out = []
         for c, p in self.state.positions.items():
             price = prices.get(c)
-            if price is not None and price <= p.entry_price * (1 - self.cfg.stop_loss_pct):
+            if price is not None and price <= p.entry_price * (1 - self.cfg.stop_pct(c)):
                 out.append(c)
         return out
 

@@ -106,3 +106,21 @@ def test_stop_loss_triggers_at_3_percent(guard):
     guard.record_buy("BTC", 25 / 60000, 25)   # entry 60,000
     assert guard.stops_hit({"BTC": 58_300}) == []
     assert guard.stops_hit({"BTC": 58_150}) == ["BTC"]
+
+
+@pytest.mark.parametrize("c", ["HYPE", "PEPE"])
+def test_meme_coins_use_their_own_rules(guard, c):
+    assert CFG.trade_size(c) == 10 and CFG.stop_pct(c) == 0.08
+    d = guard.check_buy(f"{c}-USDC")
+    assert d.allowed and d.amount_usd == 10
+
+
+def test_every_coin_worst_case_under_daily_limit():
+    for c in CFG.allowed_coins:
+        assert CFG.worst_case_loss(CFG.trade_size(c), c) < CFG.daily_loss_limit_usd
+
+
+def test_pepe_stop_is_8_percent(guard):
+    guard.record_buy("PEPE", 10 / 0.00000344, 10)
+    assert guard.stops_hit({"PEPE": 0.00000330}) == []      # -4%: still fine
+    assert guard.stops_hit({"PEPE": 0.00000315}) == ["PEPE"]  # -8.4%: stop

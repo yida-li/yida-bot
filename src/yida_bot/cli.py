@@ -65,10 +65,16 @@ def status(argv):
     if g.state.positions:
         print("Open positions:")
         for name, p in g.state.positions.items():
-            stop = p.entry_price * (1 - c.stop_loss_pct)
+            stop = p.entry_price * (1 - c.stop_pct(name))
             print(f"  {name}: {p.units:.8f} @ {p.entry_price:,.2f} (cost ${p.cost_usd:.2f}, stop {stop:,.2f})")
-    d = g.check_buy(c.allowed_coins[0])
-    print(f"Could open a new ${c.trade_size_usd:.2f} trade now: {'yes' if d.allowed else 'no'} ({d.reason})")
+    print("Rules per coin:")
+    for name in c.allowed_coins:
+        size, stop_pct = c.trade_size(name), c.stop_pct(name)
+        d = g.check_buy(name)
+        print(
+            f"  {name:5} ${size:>5.2f} trades, {stop_pct:.0%} stop, worst case ${c.worst_case_loss(size, name):.2f}"
+            f"  →  {'can buy now' if d.allowed else 'blocked: ' + d.reason}"
+        )
 
 
 def stop(argv):
