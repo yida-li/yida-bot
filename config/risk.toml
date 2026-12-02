@@ -1,0 +1,9 @@
+# Hard limits the bot can never override, whatever a mode says.
+# Edit these numbers to change the rules.
+
+daily_loss_limit_usd = 1.00     # stop opening trades once today's worst case would exceed this (fees included)
+max_total_usd        = 200.00   # most USDC the bot may have invested at once
+trade_size_usd       = 25.00    # size of each buy
+stop_loss_pct        = 0.03     # sell a position if it falls 3% below the entry price
+allowed_coins        = ["BTC", "ETH", "SOL"]
+fee_rate             = 0.005    # assumed fee per side for worst-case maths (your taker rate)

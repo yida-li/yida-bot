@@ -1,7 +1,7 @@
 # yida-bot 🤖
 
 [![tests](https://github.com/yida-li/yida-bot/actions/workflows/tests.yml/badge.svg)](https://github.com/yida-li/yida-bot/actions/workflows/tests.yml)
-![python](https://img.shields.io/badge/python-3.10%2B-blue)
+![python](https://img.shields.io/badge/python-3.11%2B-blue)
 ![license](https://img.shields.io/badge/license-MIT-green)
 
 A modular trading bot that turns public signals from **YouTube, X and Reddit** into trades across **crypto, stocks and prediction markets**. Strategy is pluggable through **modes**, from serious (risk-managed momentum) to playful (moon cycles, astrology).

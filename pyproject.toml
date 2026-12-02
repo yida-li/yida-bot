@@ -2,7 +2,7 @@
 name = "yida-bot"
 version = "0.1.0"
 description = "Trading bot that turns signals from YouTube, X and Reddit into trades across crypto, stocks and prediction markets."
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
     "coinbase-advanced-py>=1.8",
     "python-dotenv>=1.0",

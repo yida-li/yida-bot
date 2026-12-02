@@ -33,7 +33,8 @@ def check(argv):
 
     print("Balances:")
     for cur, amt in sorted(balances.items()):
-        print(f"  {cur:6} {amt:,.8f}".rstrip("0").rstrip("."))
+        shown = f"{amt:,.8f}".rstrip("0").rstrip(".")
+        print(f"  {cur:6} {shown if shown != '0' else '< 0.00000001 (dust)'}")
     if not balances:
         print("  (none: is the key attached to the portfolio that holds your USDC?)")
 
@@ -48,6 +49,43 @@ def check(argv):
         print(f"Fees: maker {fees[0]:.2%}, taker {fees[1]:.2%}")
 
     print("\n✅ Key works. Nothing was traded.")
+
+
+def status(argv):
+    from yida_bot.risk import RiskGuard
+
+    g = RiskGuard()
+    c = g.cfg
+    print(f"Day: {g.state.day}")
+    print(f"Kill switch: {'ON, no new buys' if g.halted else 'off'}")
+    print(f"Realised P&L today: ${g.state.realized_pnl_usd:+.2f}")
+    print(f"Worst case if open positions hit their stops: -${g.open_worst_case_usd:.2f}")
+    print(f"Daily loss limit: ${c.daily_loss_limit_usd:.2f}")
+    print(f"Invested: ${g.invested_usd:.2f} of ${c.max_total_usd:.2f} max")
+    if g.state.positions:
+        print("Open positions:")
+        for name, p in g.state.positions.items():
+            stop = p.entry_price * (1 - c.stop_loss_pct)
+            print(f"  {name}: {p.units:.8f} @ {p.entry_price:,.2f} (cost ${p.cost_usd:.2f}, stop {stop:,.2f})")
+    d = g.check_buy(c.allowed_coins[0])
+    print(f"Could open a new ${c.trade_size_usd:.2f} trade now: {'yes' if d.allowed else 'no'} ({d.reason})")
+
+
+def stop(argv):
+    from yida_bot.risk import RiskGuard
+
+    RiskGuard().halt(" ".join(argv) or "manual stop")
+    print("🛑 Kill switch ON. The bot won't open new trades until you run `yida-bot resume`.")
+
+
+def resume(argv):
+    from yida_bot.risk import RiskGuard
+
+    RiskGuard().resume()
+    print("▶️  Kill switch off. New trades allowed again (within the risk limits).")
+
+
+COMMANDS = {"check": check, "status": status, "stop": stop, "resume": resume}
 
 
 def run(argv):
@@ -71,8 +109,8 @@ def run(argv):
 def main(argv=None):
     load_dotenv()
     argv = sys.argv[1:] if argv is None else argv
-    if argv and argv[0] == "check":
-        return check(argv[1:])
+    if argv and argv[0] in COMMANDS:
+        return COMMANDS[argv[0]](argv[1:])
     return run(argv)
 
 
