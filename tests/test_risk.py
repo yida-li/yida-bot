@@ -25,8 +25,11 @@ def guard(tmp_path, clock):
     return RiskGuard(CFG, data_dir=tmp_path, today=clock)
 
 
-def test_config_file_matches_defaults():
-    assert RiskConfig.load() == CFG
+def test_config_file_loads_and_every_allowed_coin_fits_daily_limit():
+    cfg = RiskConfig.load()
+    assert cfg.allowed_coins
+    for c in cfg.allowed_coins:
+        assert cfg.worst_case_loss(cfg.trade_size(c), c) < cfg.daily_loss_limit_usd
 
 
 def test_worst_case_for_one_trade_is_under_a_dollar():
