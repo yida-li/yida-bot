@@ -36,7 +36,7 @@ ACTION_BADGE = {"buy": "🟢 BUY", "sell": "🔴 SELL", "hold": "⚪ HOLD"}
 DEMO = "--demo" in sys.argv
 load_dotenv()
 
-st.set_page_config(page_title="yida-bot", page_icon="🤖", layout="wide")
+st.set_page_config(page_title="Yida's Chart · yida-bot", page_icon="📈", layout="wide")
 st.markdown(
     """
     <style>
@@ -45,6 +45,11 @@ st.markdown(
       [data-testid="stMetricLabel"] p {color: #9c9c9c;}
       .pill {display:inline-block; padding:2px 10px; border-radius:999px; font-size:0.8rem;
              border:1px solid #3a3a3a; color:#efefef; margin-right:6px;}
+      .brand {display:flex; align-items:baseline; gap:12px; margin-bottom:0.2rem;}
+      .brand .name {font-size:2.6rem; font-weight:800; letter-spacing:-0.02em;
+             background:linear-gradient(90deg,#338ced,#9887ef 55%,#e24d8b);
+             -webkit-background-clip:text; background-clip:text; color:transparent;}
+      .brand .by {color:#9c9c9c; font-size:0.95rem;}
       .pill.off {border-color:#0aac23;} .pill.demo {border-color:#e76624;} .pill.stop {border-color:#dc3c3d;}
     </style>
     """,
@@ -80,6 +85,7 @@ guard = RiskGuard(cfg)
 
 with st.sidebar:
     st.markdown("## 🤖 yida-bot")
+    st.caption("Yida's trading assistant")
     coin = st.selectbox("Coin", list(cfg.allowed_coins))
     timeframe = st.selectbox("Time range", list(TIMEFRAMES), index=2)
     show_sma = st.toggle("Show moving averages (swing mode)", value=True)
@@ -117,7 +123,9 @@ def page():
     pills.append('<span class="pill off">TRADING: OFF (read-only)</span>')
     if guard.halted:
         pills.append('<span class="pill stop">KILL SWITCH ON</span>')
-    st.markdown(f"# {coin}-USDC &nbsp; {' '.join(pills)}", unsafe_allow_html=True)
+    st.markdown('<div class="brand"><span style="font-size:2.2rem">📈</span><span class="name">Yida\'s Chart</span>'
+                '<span class="by">powered by yida-bot 🤖</span></div>', unsafe_allow_html=True)
+    st.markdown(f"### {coin}-USDC &nbsp; {' '.join(pills)}", unsafe_allow_html=True)
     st.caption(f"Updated {datetime.now().strftime('%H:%M:%S')}")
 
     if error:
