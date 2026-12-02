@@ -1,7 +1,7 @@
 [project]
 name = "yida-bot"
 version = "0.1.0"
-description = "Multi-mode trading bot: sentiment, analysis, and some cosmic vibes."
+description = "Trading bot that turns signals from YouTube, X and Reddit into trades across crypto, stocks and prediction markets."
 requires-python = ">=3.10"
 dependencies = []
 

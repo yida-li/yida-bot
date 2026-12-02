@@ -1,49 +1,98 @@
 # yida-bot 🤖
 
-A modular trading bot that places trades through APIs on betting apps, crypto exchanges (Coinbase, etc.) and stock brokers. It decides what to trade from public sentiment, market analysis and a set of selectable **modes**.
+[![tests](https://github.com/yida-li/yida-bot/actions/workflows/tests.yml/badge.svg)](https://github.com/yida-li/yida-bot/actions/workflows/tests.yml)
+![python](https://img.shields.io/badge/python-3.10%2B-blue)
+![license](https://img.shields.io/badge/license-MIT-green)
 
-> ⚠️ **Paper trading is the default.** Live trading only runs if you set `YIDA_LIVE=1` and supply real API keys. Trading and betting carry real financial risk. Use at your own risk.
+A modular trading bot that turns public signals from **YouTube, X and Reddit** into trades across **crypto, stocks and prediction markets**. Strategy is pluggable through **modes**, from serious (risk-managed momentum) to playful (moon cycles, astrology).
+
+> ⚠️ **Not financial advice.** This is a personal project. Trading and betting carry real financial risk, and you can lose money. Use at your own risk.
+
+## Architecture
+
+```
+ Sources          Signals            Modes             Risk guard          Venues
+┌──────────┐    ┌─────────────┐    ┌─────────────┐    ┌──────────────┐    ┌───────────────────┐
+│ YouTube  │    │ sentiment   │    │ risk, swing │    │ daily loss   │    │ Coinbase (crypto) │
+│ X        │ ─▶ │ events      │ ─▶ │ moon, astro │ ─▶ │ position cap │ ─▶ │ Alpaca (stocks)   │
+│ Reddit   │    │ hype/volume │    │ yinyang,    │    │ kill switch  │    │ Kalshi (events)   │
+│ News     │    │             │    │ random      │    │              │    │ Paper (testing)   │
+└──────────┘    └─────────────┘    └─────────────┘    └──────────────┘    └───────────────────┘
+```
+
+- **Sources** collect posts, comments and transcripts.
+- **Signals** turn raw text into scores tied to an asset or event (for example, "Reddit is 70% bullish on SOL").
+- **Modes** decide buy, sell or hold from prices and signals.
+- **Risk guard** checks every order against hard limits, whatever the mode says.
+- **Venues** are API adapters behind one shared `Exchange` interface.
 
 ## Modes
 
 | Mode | Idea |
 |------|------|
-| `risk` | Sizes positions by volatility and a configurable risk budget |
-| `swing` | Multi-day trend-following on moving-average crossovers |
-| `random` | Coin-flip baseline. Useful as a control to compare other modes against |
-| `moon` | Trades on lunar phase (buy near new moon, sell near full moon) |
-| `yinyang` | Mean reversion that balances long and short exposure |
-| `astrology` | Signals from planetary events (for example, Mercury retrograde means stand aside) |
+| `risk` | Momentum, with position size cut as volatility rises, and no trading when it's extreme |
+| `swing` | Fast/slow moving-average crossover, nudged by sentiment |
+| `random` | Coin flip. The baseline every other mode has to beat |
+| `moon` | Computes the real lunar phase: buys near the new moon, sells near the full moon |
+| `yinyang` | Mean reversion: when price strays too far from balance, lean the other way |
+| `astrology` | Stays out during Mercury retrograde, leans in under fire signs |
 
-Each mode is a class in `src/yida_bot/modes/` that implements `Mode.decide(context) -> Signal`.
+### Adding a mode
 
-## Layout
+```python
+from yida_bot.modes.base import Action, Mode, Signal
 
+class MyMode(Mode):
+    name = "mine"
+
+    def decide(self, ctx):
+        if ctx.sentiment > 0.5:
+            return Signal(Action.BUY, confidence=0.7, reason="crowd is bullish")
+        return Signal(Action.HOLD)
 ```
-src/yida_bot/
-  modes/       # strategy modes (risk, swing, random, moon, yinyang, astrology)
-  exchanges/   # API adapters (paper, coinbase, stocks, betting…)
-  signals/     # sentiment and analysis inputs
-  bot.py       # main loop: gather signals, ask the mode, place the order
-  cli.py       # `yida-bot --mode moon --symbol BTC-USD`
-config/        # example settings
-tests/
-```
+
+Register it in `src/yida_bot/modes/__init__.py` and it's available as `--mode mine`.
 
 ## Quick start
 
 ```bash
+git clone https://github.com/yida-li/yida-bot && cd yida-bot
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
-cp .env.example .env
-yida-bot --mode random --symbol BTC-USD --steps 5
+cp .env.example .env        # add your API keys here; .env is never committed
+pytest                      # run the test suite
+yida-bot --mode moon --symbol BTC-USD --steps 30
+```
+
+## Project layout
+
+```
+src/yida_bot/
+  modes/       # strategy modes
+  exchanges/   # venue adapters (paper now; Coinbase, Alpaca, Kalshi next)
+  signals/     # data passed to modes; sentiment sources go here
+  bot.py       # main loop: gather signals → ask the mode → place the order
+  cli.py       # command-line entry point
+tests/         # pytest suite, run on every push by GitHub Actions
 ```
 
 ## Roadmap
 
-- [ ] Coinbase Advanced Trade adapter
-- [ ] Stock broker adapter (e.g. Alpaca)
-- [ ] Betting / prediction-market adapter
-- [ ] Sentiment sources (news, Reddit, X)
+- [x] Pluggable mode system with 6 modes
+- [x] Paper exchange and CLI
+- [x] CI with GitHub Actions
+- [ ] Risk guard: daily loss limit (fees included), position caps, stop-losses, kill switch
+- [ ] Coinbase Advanced Trade adapter (USDC)
+- [ ] Telegram alerts
+- [ ] Reddit and YouTube sentiment sources
 - [ ] Backtesting harness
+- [ ] Alpaca (stocks) and Kalshi (prediction markets) adapters
 - [ ] Real ephemeris for the astrology mode
+
+## Security
+
+API keys live only in a local `.env` file, which is git-ignored. Exchange keys should have **trade permission only, with withdrawals disabled**. Trade logs and balances are written to `data/`, which is also git-ignored.
+
+## License
+
+[MIT](LICENSE)
