@@ -69,7 +69,8 @@ def test_config_file_per_coin_settings():
     assert per_coin["PEPE"].dip_pct > per_coin["BTC"].dip_pct
     assert per_coin["PEPE"].high_lookback == base.high_lookback   # inherits unset values
     m = BounceMode()
-    assert m.params("PEPE-USDC").take_profit_pct == 0.06
+    assert m.params("PEPE-USDC").take_profit_pct == 0.04
+    assert m.params("PEPE-USDC").dip_pct == 0.05
     assert m.params("DOGE").dip_pct == base.dip_pct               # unknown coin uses defaults
 
 

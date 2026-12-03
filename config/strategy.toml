@@ -25,7 +25,7 @@ dip_pct         = 0.05
 bounce_pct      = 0.01
 take_profit_pct = 0.03
 
-[bounce.PEPE]            # PEPE swings hard, so wait for deeper dips and aim higher
-dip_pct         = 0.12
-bounce_pct      = 0.03
-take_profit_pct = 0.06
+[bounce.PEPE]            # active: buy 5% dips once they bounce 1.5%, take quick 4% profits
+dip_pct         = 0.05
+bounce_pct      = 0.015
+take_profit_pct = 0.04
