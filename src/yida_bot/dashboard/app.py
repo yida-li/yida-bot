@@ -5,6 +5,7 @@ The only thing it can change is the kill switch.
 """
 from __future__ import annotations
 
+import os
 import sys
 from datetime import datetime, timezone
 
@@ -111,6 +112,8 @@ granularity, count = TIMEFRAMES[timeframe]
 # ---- the page (re-runs itself on a timer when auto-refresh is on) -----------
 @st.fragment(run_every=60 if auto else None)
 def page():
+    # Re-read the bot's saved state on every refresh, so trades the bot makes show up live.
+    guard = RiskGuard(cfg)
     try:
         candles = get_candles(coin, granularity, count, DEMO)
         balances = get_balances(DEMO)
@@ -120,7 +123,10 @@ def page():
 
     pills = ['<span class="pill demo">DEMO DATA: fake prices</span>' if DEMO
              else '<span class="pill">LIVE PRICES · Coinbase</span>']
-    pills.append('<span class="pill off">TRADING: OFF (read-only)</span>')
+    if os.getenv("YIDA_LIVE") == "1":
+        pills.append('<span class="pill stop">LIVE TRADING ENABLED</span>')
+    else:
+        pills.append('<span class="pill off">TRADING: OFF</span>')
     if guard.halted:
         pills.append('<span class="pill stop">KILL SWITCH ON</span>')
     st.markdown('<div class="brand"><span style="font-size:2.2rem">📈</span><span class="name">Yida\'s Chart</span>'
@@ -174,6 +180,13 @@ def page():
                       annotation_text=f"entry {fmt_price(pos.entry_price)}", annotation_font_color=TEXT_2)
         fig.add_hline(y=stop, line=dict(color=DOWN, width=1, dash="dash"),
                       annotation_text=f"stop-loss {fmt_price(stop)}", annotation_font_color=TEXT)
+        try:
+            from yida_bot.modes.bounce import BounceMode
+            target = pos.entry_price * (1 + BounceMode().params(coin).take_profit_pct)
+            fig.add_hline(y=target, line=dict(color=UP, width=1, dash="dash"),
+                          annotation_text=f"take profit {fmt_price(target)}", annotation_font_color=TEXT)
+        except Exception:
+            pass
     fig.update_layout(
         height=460, margin=dict(l=8, r=8, t=8, b=8), paper_bgcolor=SURFACE, plot_bgcolor=SURFACE,
         font=dict(color=TEXT), hovermode="x unified", xaxis_rangeslider_visible=False,
