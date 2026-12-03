@@ -52,9 +52,11 @@ def sma(values: list[float], n: int) -> list[float | None]:
     return out
 
 
-def mode_signals(closes: list[float], now: datetime | None = None, position: float = 0.0) -> list[dict]:
+def mode_signals(closes: list[float], now: datetime | None = None, position: float = 0.0,
+                 symbol: str = "", entry_price: float | None = None) -> list[dict]:
     """What every mode would do right now on these prices. The random mode is seeded so it doesn't flicker."""
-    ctx = Context(symbol="", now=now or datetime.now(timezone.utc), prices=closes, position=position)
+    ctx = Context(symbol=symbol, now=now or datetime.now(timezone.utc), prices=closes,
+                  position=position, entry_price=entry_price)
     out = []
     for name in MODES:
         kwargs = {"seed": int(ctx.now.timestamp()) // 3600} if name == "random" else {}

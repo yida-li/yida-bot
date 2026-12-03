@@ -34,6 +34,7 @@ A modular trading bot that turns public signals from **YouTube, X and Reddit** i
 
 | Mode | Idea |
 |------|------|
+| `bounce` | **Yida's bear-market strategy.** Waits for a dip below the recent high, buys a little when the price starts bouncing, sells quickly at a profit target. Per-coin settings in `config/strategy.toml` |
 | `risk` | Momentum, with position size cut as volatility rises, and no trading when it's extreme |
 | `swing` | Fast/slow moving-average crossover, nudged by sentiment |
 | `random` | Coin flip. The baseline every other mode has to beat |
@@ -93,7 +94,7 @@ tests/         # pytest suite, run on every push by GitHub Actions
 
 ## Roadmap
 
-- [x] Pluggable mode system with 6 modes
+- [x] Pluggable mode system with 7 modes
 - [x] Paper exchange and CLI
 - [x] CI with GitHub Actions
 - [x] Read-only Coinbase connection (`yida-bot check`)

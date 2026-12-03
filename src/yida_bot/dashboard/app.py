@@ -200,7 +200,8 @@ def page():
     left, right = st.columns([3, 2], gap="large")
     with left:
         st.subheader("What each mode says right now")
-        sigs = mode_signals(closes, position=held)
+        sigs = mode_signals(closes, position=held, symbol=coin,
+                            entry_price=pos.entry_price if pos else None)
         st.dataframe(
             [{"Mode": s["mode"], "Signal": ACTION_BADGE[s["action"]], "Confidence": s["confidence"],
               "Why": s["reason"]} for s in sigs],

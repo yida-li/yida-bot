@@ -1,0 +1,31 @@
+# Settings for the strategy modes. Edit these to tune them.
+
+# ---------------------------------------------------------------------------
+# bounce: Yida's bear-market strategy.
+# Assumes prices drift down until the next bull cycle. Waits for a real dip
+# below the recent high, buys a little once the price starts bouncing back up,
+# then sells quickly into the bounce for a profit.
+# The stop-loss in risk.toml covers bounces that fail.
+# Candles are 1 hour, so 72 candles = the last 3 days.
+# ---------------------------------------------------------------------------
+[bounce]
+high_lookback   = 72     # find the recent high over this many candles
+low_lookback    = 6      # find the recent low over this many candles
+dip_pct         = 0.05   # only buy when price is at least this far below the recent high
+bounce_pct      = 0.01   # ...and has climbed at least this much off the recent low
+take_profit_pct = 0.03   # sell once the position is up this much
+
+[bounce.BTC]             # BTC moves less, so smaller dips and targets
+dip_pct         = 0.04
+bounce_pct      = 0.008
+take_profit_pct = 0.025
+
+[bounce.ETH]
+dip_pct         = 0.05
+bounce_pct      = 0.01
+take_profit_pct = 0.03
+
+[bounce.PEPE]            # PEPE swings hard, so wait for deeper dips and aim higher
+dip_pct         = 0.12
+bounce_pct      = 0.03
+take_profit_pct = 0.06
