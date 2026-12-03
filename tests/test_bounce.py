@@ -73,10 +73,15 @@ def test_config_file_per_coin_settings():
     assert m.params("DOGE").dip_pct == base.dip_pct               # unknown coin uses defaults
 
 
-def test_two_dollar_limit_allows_two_positions_not_three(tmp_path):
+def test_config_is_two_dollars_pepe_only():
     cfg = RiskConfig.load()
     assert cfg.daily_loss_limit_usd == 2.00
-    assert set(cfg.allowed_coins) == {"BTC", "ETH", "PEPE"}
+    assert cfg.allowed_coins == ("PEPE",)
+
+
+def test_two_dollar_limit_allows_two_positions_not_three(tmp_path):
+    from dataclasses import replace
+    cfg = replace(RiskConfig.load(), allowed_coins=("BTC", "ETH", "PEPE"))
     g = RiskGuard(cfg, data_dir=tmp_path)
     g.record_buy("BTC", 25 / 90000, 25)
     assert g.check_buy("ETH").allowed           # 0.87 + 0.87 = 1.74 <= 2
@@ -86,7 +91,8 @@ def test_two_dollar_limit_allows_two_positions_not_three(tmp_path):
 
 
 def test_two_dollar_limit_stops_the_day(tmp_path):
-    g = RiskGuard(RiskConfig.load(), data_dir=tmp_path)
+    from dataclasses import replace
+    g = RiskGuard(replace(RiskConfig.load(), allowed_coins=("BTC", "ETH", "PEPE")), data_dir=tmp_path)
     g.record_buy("BTC", 1, 25)
     g.record_sell("BTC", 23.0)                   # lost $2
     for c in ("BTC", "ETH", "PEPE"):

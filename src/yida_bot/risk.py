@@ -69,6 +69,7 @@ class Position:
     units: float
     cost_usd: float      # what we paid, buy fee included
     entry_price: float
+    bracket_id: str | None = None   # the take-profit/stop-loss order waiting on the exchange
 
 
 @dataclass
@@ -76,6 +77,7 @@ class RiskState:
     day: str = ""
     realized_pnl_usd: float = 0.0
     positions: dict[str, Position] = field(default_factory=dict)
+    pending_buys: dict[str, str] = field(default_factory=dict)   # coin -> order id sent but not yet recorded
 
 
 @dataclass
@@ -159,6 +161,8 @@ class RiskGuard:
             return Decision(False, f"{c} is not in allowed_coins {list(cfg.allowed_coins)}")
         if c in self.state.positions:
             return Decision(False, f"already holding {c}")
+        if c in self.state.pending_buys:
+            return Decision(False, f"a {c} buy is still being processed")
         amount = cfg.trade_size(c)
         if self.invested_usd + amount > cfg.max_total_usd + 1e-9:
             return Decision(False, f"would exceed max_total_usd (${self.invested_usd:.2f} already invested)")
@@ -188,9 +192,23 @@ class RiskGuard:
 
     # ---- record fills ----------------------------------------------------
 
+    def set_pending_buy(self, symbol: str, order_id: str | None):
+        """Saved before an order is sent, so a crash mid-buy is recovered on restart."""
+        c = coin(symbol)
+        if order_id:
+            self.state.pending_buys[c] = order_id
+        else:
+            self.state.pending_buys.pop(c, None)
+        self.save()
+
+    def set_bracket(self, symbol: str, order_id: str | None):
+        self.state.positions[coin(symbol)].bracket_id = order_id
+        self.save()
+
     def record_buy(self, symbol: str, units: float, cost_usd: float):
         c = coin(symbol)
         self.state.positions[c] = Position(units, cost_usd, cost_usd / units)
+        self.state.pending_buys.pop(c, None)
         self.save()
 
     def record_sell(self, symbol: str, proceeds_usd: float) -> float:

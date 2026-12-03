@@ -114,7 +114,57 @@ def dashboard(argv):
         pass
 
 
-COMMANDS = {"dashboard": dashboard, "check": check, "status": status, "stop": stop, "resume": resume}
+def trade(argv):
+    """Run the trading loop. Dry-run unless YIDA_LIVE=1 AND --live."""
+    from yida_bot.exchanges.coinbase import CoinbaseExchange, KeyFileError
+    from yida_bot.risk import DATA_DIR, RiskConfig, RiskGuard
+    from yida_bot.trader import DryRunOrders, LiveOrders, Trader
+
+    ap = argparse.ArgumentParser(prog="yida-bot trade")
+    ap.add_argument("--mode", default="bounce")
+    ap.add_argument("--live", action="store_true", help="send real orders (also needs YIDA_LIVE=1 in .env)")
+    ap.add_argument("--interval", type=int, default=300, help="seconds between checks (default 300 = 5 min)")
+    ap.add_argument("--once", action="store_true", help="run one check and exit")
+    ap.add_argument("--yes", action="store_true", help="skip the live-mode confirmation")
+    args = ap.parse_args(argv)
+
+    live = args.live
+    if live and os.getenv("YIDA_LIVE") != "1":
+        raise SystemExit("--live needs YIDA_LIVE=1 in your .env as well. Two locks, on purpose.")
+
+    cfg = RiskConfig.load()
+    try:
+        cb = CoinbaseExchange(allow_orders=live)
+    except KeyFileError as e:
+        raise SystemExit(f"❌ {e}")
+
+    data_dir = DATA_DIR if live else DATA_DIR / "dryrun"
+    guard = RiskGuard(cfg, data_dir=data_dir)
+    orders = LiveOrders(cb) if live else DryRunOrders(cb.price, fee_rate=cfg.fee_rate)
+    mode = get_mode(args.mode)
+
+    print(f"yida-bot trade · mode {args.mode} · coins {', '.join(cfg.allowed_coins)} · "
+          f"daily loss limit ${cfg.daily_loss_limit_usd:.2f} · every {args.interval}s")
+    for c in cfg.allowed_coins:
+        print(f"  {c}: ${cfg.trade_size(c):.2f} per trade, take profit "
+              f"{mode.params(c).take_profit_pct:.1%}, stop-loss {cfg.stop_pct(c):.0%}")
+    if live:
+        print("\n⚠️  LIVE MODE: real orders with real money. Exit orders stay on Coinbase if the bot stops.")
+        if not args.yes and input("Type 'yes' to start: ").strip().lower() != "yes":
+            raise SystemExit("Not started.")
+    else:
+        print("\nDRY-RUN: live prices, simulated orders. Nothing is sent to Coinbase.")
+    print("Press Ctrl+C to stop.\n")
+
+    trader = Trader(mode, cb, guard, orders, cfg.allowed_coins, data_dir / "trades.jsonl")
+    try:
+        trader.run(args.interval, once=args.once)
+    except KeyboardInterrupt:
+        msg = "Exit orders on Coinbase keep protecting any open position." if live else "Dry-run state is in data/dryrun/."
+        print(f"\nStopped. {msg}")
+
+
+COMMANDS = {"trade": trade, "dashboard": dashboard, "check": check, "status": status, "stop": stop, "resume": resume}
 
 
 def run(argv):

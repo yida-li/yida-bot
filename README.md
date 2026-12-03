@@ -69,6 +69,16 @@ pytest                      # run the test suite
 yida-bot --mode moon --symbol BTC-USD --steps 30
 ```
 
+## Trading
+
+```bash
+yida-bot trade              # DRY-RUN: live prices, simulated orders, nothing sent to Coinbase
+yida-bot trade --once       # run one check and exit
+yida-bot trade --live       # real orders: also needs YIDA_LIVE=1 in .env, and asks you to type "yes"
+```
+
+Every 5 minutes the bot checks each allowed coin. When the `bounce` mode sees a dip and a bounce, and the risk guard allows it, it buys and **immediately places a bracket order on Coinbase**: one sell order with a take-profit and a stop-loss. That order lives on Coinbase's servers, so **exits keep working if the bot is closed, crashes or your PC is off.** On restart the bot picks up where it left off: it records fills that happened while it was away, finishes any buy that was in flight, and re-protects any position missing its exit order.
+
 ## Dashboard
 
 ```bash
@@ -100,7 +110,8 @@ tests/         # pytest suite, run on every push by GitHub Actions
 - [x] Read-only Coinbase connection (`yida-bot check`)
 - [x] Risk guard with per-coin rules, `status`, `stop`, `resume`
 - [x] Web dashboard with charts
-- [ ] Live orders on Coinbase, with dry-run mode first
+- [x] Bear-market `bounce` strategy with per-coin settings
+- [x] Trading loop with dry-run, exchange-side take-profit/stop-loss and crash recovery
 - [ ] Telegram alerts
 - [ ] Reddit and YouTube sentiment sources
 - [ ] Backtesting harness

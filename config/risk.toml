@@ -5,8 +5,8 @@ daily_loss_limit_usd = 2.00     # stop opening trades once today's worst case wo
 max_total_usd        = 200.00   # most USDC the bot may have invested at once
 trade_size_usd       = 25.00    # default size of each buy
 stop_loss_pct        = 0.03     # default: sell if a position falls 3% below its entry price
-allowed_coins        = ["BTC", "ETH", "PEPE"]
-# others available: "SOL", "HYPE" (their rules below are kept)
+allowed_coins        = ["PEPE"]   # PEPE only for now
+# also set up and ready: "BTC", "ETH", "SOL", "HYPE" (add them back to the list above)
 fee_rate             = 0.005    # assumed fee per side for worst-case maths (your taker rate)
 
 # Per-coin overrides. Volatile coins get a wider stop and a smaller size,

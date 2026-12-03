@@ -1,11 +1,14 @@
 """Coinbase Advanced Trade adapter.
 
-Read-only for now: prices and balances work, buying and selling are deliberately
-disabled until the risk guard is in place.
+Reading (prices, balances, candles) always works. Placing orders only works if
+the adapter was created with allow_orders=True, which the CLI only does in live
+mode (YIDA_LIVE=1 and --live).
 """
 from __future__ import annotations
 
 import os
+import uuid
+from decimal import ROUND_DOWN, ROUND_UP, Decimal
 from pathlib import Path
 
 from .base import Exchange
@@ -23,6 +26,30 @@ GRANULARITY_SECONDS = {
 
 class KeyFileError(RuntimeError):
     pass
+
+
+class OrdersDisabled(RuntimeError):
+    pass
+
+
+class OrderRejected(RuntimeError):
+    pass
+
+
+def floor_to(value: float | Decimal, increment: str) -> Decimal:
+    """Round down to the exchange's allowed step, e.g. floor_to(1234.56, "1") -> 1234."""
+    inc = Decimal(increment)
+    return (Decimal(str(value)) / inc).to_integral_value(rounding=ROUND_DOWN) * inc
+
+
+def ceil_to(value: float | Decimal, increment: str) -> Decimal:
+    inc = Decimal(increment)
+    return (Decimal(str(value)) / inc).to_integral_value(rounding=ROUND_UP) * inc
+
+
+def round_to(value: float | Decimal, increment: str) -> Decimal:
+    inc = Decimal(increment)
+    return (Decimal(str(value)) / inc).to_integral_value() * inc
 
 
 def resolve_key_file(path: str | None = None) -> Path:
@@ -49,8 +76,11 @@ def resolve_key_file(path: str | None = None) -> Path:
 class CoinbaseExchange(Exchange):
     """Spot trading against USDC on Coinbase Advanced Trade."""
 
-    def __init__(self, key_file: str | None = None, quote: str = "USDC", client=None):
+    def __init__(self, key_file: str | None = None, quote: str = "USDC", client=None,
+                 allow_orders: bool = False):
         self.quote = quote
+        self.allow_orders = allow_orders
+        self._products: dict[str, dict] = {}
         if client is None:
             from coinbase.rest import RESTClient  # imported lazily so tests don't need it
 
@@ -108,10 +138,68 @@ class CoinbaseExchange(Exchange):
     def position(self, symbol: str) -> float:
         return self.balances().get(symbol.split("-")[0].upper(), 0.0)
 
-    # ---- trading: disabled until the risk guard exists -------------------
+    def product(self, symbol: str) -> dict:
+        """Trading rules for a pair: size and price steps, minimums. Cached."""
+        pid = self.product_id(symbol)
+        if pid not in self._products:
+            p = self.client.get_product(pid)
+            self._products[pid] = {k: p[k] for k in
+                                   ("base_increment", "quote_increment", "base_min_size", "quote_min_size")}
+        return self._products[pid]
 
+    def best_ask(self, symbol: str) -> float:
+        book = self.client.get_best_bid_ask(product_ids=[self.product_id(symbol)]).to_dict()
+        return float(book["pricebooks"][0]["asks"][0]["price"])
+
+    def order(self, order_id: str) -> dict:
+        o = self.client.get_order(order_id).to_dict()["order"]
+        return {
+            "status": o.get("status", ""),
+            "filled_size": float(o.get("filled_size") or 0),
+            "filled_value": float(o.get("filled_value") or 0),
+            "average_filled_price": float(o.get("average_filled_price") or 0),
+            "total_fees": float(o.get("total_fees") or 0),
+        }
+
+    # ---- orders: only with allow_orders=True ------------------------------
+
+    def _require_orders(self):
+        if not self.allow_orders:
+            raise OrdersDisabled("Orders are disabled. Live mode needs YIDA_LIVE=1 and --live.")
+
+    @staticmethod
+    def _order_id(resp) -> str:
+        r = resp.to_dict() if hasattr(resp, "to_dict") else dict(resp)
+        if not r.get("success"):
+            err = r.get("error_response") or {}
+            raise OrderRejected(err.get("message") or err.get("error") or str(r))
+        return r["success_response"]["order_id"]
+
+    def place_limit_buy(self, symbol: str, base_size: Decimal, price: Decimal) -> str:
+        self._require_orders()
+        resp = self.client.limit_order_gtc_buy(
+            client_order_id=str(uuid.uuid4()), product_id=self.product_id(symbol),
+            base_size=str(base_size), limit_price=str(price),
+        )
+        return self._order_id(resp)
+
+    def place_bracket_sell(self, symbol: str, base_size: Decimal, take_profit: Decimal, stop: Decimal) -> str:
+        """One order on Coinbase that sells at take_profit OR when the price falls to stop.
+        It lives on Coinbase's servers, so it works even when the bot is off."""
+        self._require_orders()
+        resp = self.client.trigger_bracket_order_gtc_sell(
+            client_order_id=str(uuid.uuid4()), product_id=self.product_id(symbol),
+            base_size=str(base_size), limit_price=str(take_profit), stop_trigger_price=str(stop),
+        )
+        return self._order_id(resp)
+
+    def cancel(self, order_id: str):
+        self._require_orders()
+        self.client.cancel_orders(order_ids=[order_id])
+
+    # The simple Exchange interface isn't used for live trading (see trader.py).
     def buy(self, symbol, amount_usd):
-        raise RuntimeError("Trading is disabled: the Coinbase adapter is read-only for now.")
+        raise OrdersDisabled("Use the trader (yida-bot trade) for live orders.")
 
     def sell(self, symbol, units):
-        raise RuntimeError("Trading is disabled: the Coinbase adapter is read-only for now.")
+        raise OrdersDisabled("Use the trader (yida-bot trade) for live orders.")
