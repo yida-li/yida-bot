@@ -35,6 +35,7 @@ class RiskConfig:
     stop_loss_pct: float = 0.03
     allowed_coins: tuple[str, ...] = ("BTC", "ETH", "SOL", "HYPE", "PEPE")
     fee_rate: float = 0.005
+    watch_coins: tuple[str, ...] = ()     # shown in the dashboard only, never traded
     coins: dict[str, dict[str, float]] = field(
         default_factory=lambda: {
             "HYPE": {"trade_size_usd": 10.0, "stop_loss_pct": 0.08},
@@ -47,10 +48,16 @@ class RiskConfig:
         if not path.is_file():
             return cls()
         raw = tomllib.loads(path.read_text())
-        if "allowed_coins" in raw:
-            raw["allowed_coins"] = tuple(c.upper() for c in raw["allowed_coins"])
+        for key in ("allowed_coins", "watch_coins"):
+            if key in raw:
+                raw[key] = tuple(c.upper() for c in raw[key])
         raw["coins"] = {k.upper(): dict(v) for k, v in raw.get("coins", {}).items()}
         return cls(**raw)
+
+    @property
+    def dashboard_coins(self) -> tuple[str, ...]:
+        """Traded coins first, then watch-only ones, without duplicates."""
+        return tuple(dict.fromkeys(self.allowed_coins + self.watch_coins))
 
     def trade_size(self, coin: str) -> float:
         return self.coins.get(coin, {}).get("trade_size_usd", self.trade_size_usd)

@@ -127,3 +127,13 @@ def test_pepe_stop_is_8_percent(guard):
     guard.record_buy("PEPE", 10 / 0.00000344, 10)
     assert guard.stops_hit({"PEPE": 0.00000330}) == []      # -4%: still fine
     assert guard.stops_hit({"PEPE": 0.00000315}) == ["PEPE"]  # -8.4%: stop
+
+
+def test_watch_coins_are_shown_but_never_traded(tmp_path, clock):
+    cfg = RiskConfig.load()
+    assert cfg.allowed_coins == ("PEPE",)
+    assert cfg.dashboard_coins == ("PEPE", "BTC", "ETH")
+    g = RiskGuard(cfg, data_dir=tmp_path, today=clock)
+    for c in ("BTC", "ETH"):
+        d = g.check_buy(c)
+        assert not d.allowed and "allowed_coins" in d.reason

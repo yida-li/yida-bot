@@ -87,7 +87,10 @@ guard = RiskGuard(cfg)
 with st.sidebar:
     st.markdown("## 🤖 yida-bot")
     st.caption("Yida's trading assistant")
-    coin = st.selectbox("Coin", list(cfg.allowed_coins))
+    coin = st.selectbox(
+        "Coin", list(cfg.dashboard_coins),
+        format_func=lambda c: c if c in cfg.allowed_coins else f"{c} (watch only)",
+    )
     timeframe = st.selectbox("Time range", list(TIMEFRAMES), index=2)
     show_sma = st.toggle("Show moving averages (swing mode)", value=True)
     auto = st.toggle("Auto-refresh every 60 s", value=True)
@@ -129,6 +132,8 @@ def page():
         pills.append('<span class="pill off">TRADING: OFF</span>')
     if guard.halted:
         pills.append('<span class="pill stop">KILL SWITCH ON</span>')
+    if coin not in cfg.allowed_coins:
+        pills.append('<span class="pill">WATCH ONLY: the bot doesn\'t trade this coin</span>')
     st.markdown('<div class="brand"><span style="font-size:2.2rem">📈</span><span class="name">Yida\'s Chart</span>'
                 '<span class="by">powered by yida-bot 🤖</span></div>', unsafe_allow_html=True)
     st.markdown(f"### {coin}-USDC &nbsp; {' '.join(pills)}", unsafe_allow_html=True)
@@ -225,15 +230,19 @@ def page():
 
     with right:
         st.subheader("Today's risk budget")
+        if coin not in cfg.allowed_coins:
+            st.info(f"👀 {coin} is on the watch list only. The bot trades: {', '.join(cfg.allowed_coins)}. "
+                    f"To trade {coin}, add it to allowed_coins in config/risk.toml.")
         size = cfg.trade_size(coin)
         used = guard.today_loss_usd + guard.open_worst_case_usd
         limit = cfg.daily_loss_limit_usd
         st.progress(min(used / limit, 1.0), text=f"${used:.2f} of ${limit:.2f} worst-case loss used")
         d = guard.check_buy(coin)
-        (st.success if d.allowed else st.warning)(
-            f"{'✅ A new' if d.allowed else '⛔ No new'} ${size:.2f} {coin} trade "
-            f"{'is allowed' if d.allowed else 'allowed'}: {d.reason}"
-        )
+        if coin in cfg.allowed_coins:
+            (st.success if d.allowed else st.warning)(
+                f"{'✅ A new' if d.allowed else '⛔ No new'} ${size:.2f} {coin} trade "
+                f"{'is allowed' if d.allowed else 'allowed'}: {d.reason}"
+            )
         c1, c2, c3 = st.columns(3)
         c1.metric("Trade size", f"${size:.2f}")
         c2.metric("Stop-loss", f"{cfg.stop_pct(coin):.0%}")
